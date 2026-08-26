@@ -9,7 +9,8 @@ import {
 import { componentAttrs } from "@/lib/build-mode";
 import { profile } from "@/lib/profile.config";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { DownloadIcon, MailIcon, PhoneIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import CopyEmail from "./CopyEmail";
 import SkillsGrid, { shouldRevealAtomicNumbers } from "./SkillsGrid";
 import ThemeTintedPortrait from "./ThemeTintedPortrait";
@@ -263,27 +264,69 @@ function ContactCard() {
         href={`mailto:${profile.contact.email}`}
         className={cn(
           sans,
-          "mt-0.5 rounded-full bg-accent px-4 py-3 text-center text-xs leading-none font-medium text-accent-fg transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
+          "mt-0.5 inline-flex items-center justify-center gap-2 rounded-full bg-accent px-4 py-3 text-center text-xs leading-none font-medium text-accent-fg transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
         )}
       >
+        <MailIcon aria-hidden="true" className="size-3.5 shrink-0" />
         Email me
       </a>
       <div className="grid grid-cols-2 gap-2">
-        <ContactLink href={profile.contact.github}>GitHub</ContactLink>
-        <ContactLink href={profile.contact.linkedin}>LinkedIn</ContactLink>
-        <ContactLink href={profile.contact.phone}>Phone</ContactLink>
-        <ContactLink href={profile.contact.whatsapp}>WhatsApp</ContactLink>
-        <ContactLink href={profile.contact.instagram}>Instagram</ContactLink>
-        <ContactLink href={profile.contact.twitter}>Twitter</ContactLink>
+        <ContactLink
+          href={profile.contact.github}
+          icon={<ContactBrandIcon brand="github" />}
+        >
+          GitHub
+        </ContactLink>
+        <ContactLink
+          href={profile.contact.linkedin}
+          icon={<ContactBrandIcon brand="linkedin" />}
+        >
+          LinkedIn
+        </ContactLink>
+        <ContactLink
+          href={profile.contact.phone}
+          icon={<PhoneIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+        >
+          Phone
+        </ContactLink>
+        <ContactLink
+          href={profile.contact.whatsapp}
+          icon={<ContactBrandIcon brand="whatsapp" />}
+        >
+          WhatsApp
+        </ContactLink>
+        <ContactLink
+          href={profile.contact.instagram}
+          icon={<ContactBrandIcon brand="instagram" />}
+        >
+          Instagram
+        </ContactLink>
+        <ContactLink
+          href={profile.contact.twitter}
+          icon={<ContactBrandIcon brand="twitter" />}
+        >
+          Twitter
+        </ContactLink>
       </div>
-      <ContactLink href={profile.contact.resumeUrl}>
+      <ContactLink
+        href={profile.contact.resumeUrl}
+        icon={<DownloadIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+      >
         Download Resume ↓
       </ContactLink>
     </aside>
   );
 }
 
-function ContactLink({ children, href }: { children: string; href: string }) {
+function ContactLink({
+  children,
+  href,
+  icon,
+}: {
+  children: string;
+  href: string;
+  icon: ReactNode;
+}) {
   return (
     <a
       href={href}
@@ -291,10 +334,64 @@ function ContactLink({ children, href }: { children: string; href: string }) {
       rel="noopener noreferrer"
       className={cn(
         sans,
-        "rounded-full border border-border-color px-3.5 py-2.75 text-center text-[11.5px] leading-none font-medium whitespace-nowrap text-ink-dim transition-[color,border-color] hover:border-accent hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
+        "inline-flex items-center justify-center gap-2 rounded-full border border-border-color px-3.5 py-2.75 text-center text-[11.5px] leading-none font-medium whitespace-nowrap text-ink-dim transition-[color,border-color] hover:border-accent hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
       )}
     >
+      {icon}
       {children}
     </a>
+  );
+}
+
+function ContactBrandIcon({
+  brand,
+}: {
+  brand: "github" | "linkedin" | "whatsapp" | "instagram" | "twitter";
+}) {
+  const shapes = {
+    github: (
+      <path d="M9 19c-4.3 1.3-4.3-2.2-6-2.7M15 22v-3.9a3.4 3.4 0 0 0-.9-2.7c3-.3 6.2-1.5 6.2-6.9a5.4 5.4 0 0 0-1.5-3.8 5 5 0 0 0-.1-3.7s-1.2-.4-3.9 1.5a13.4 13.4 0 0 0-7 0C5.1.6 3.9 1 3.9 1a5 5 0 0 0-.1 3.7 5.4 5.4 0 0 0-1.5 3.8c0 5.4 3.2 6.6 6.2 6.9a3.4 3.4 0 0 0-.9 2.7V22" />
+    ),
+    linkedin: (
+      <>
+        <rect x="3" y="9" width="4" height="12" />
+        <circle cx="5" cy="4" r="2" />
+        <path d="M11 21V9h4v2a4 4 0 0 1 7 3v7h-4v-7a1.5 1.5 0 0 0-3 0v7z" />
+      </>
+    ),
+    whatsapp: (
+      <>
+        <path d="M21 11.5a9 9 0 0 1-13.3 7.9L3 21l1.6-4.7A9 9 0 1 1 21 11.5Z" />
+        <path d="m8 7 2 3-1 1a9 9 0 0 0 4 4l1-1 3 2c-1 3-4 2-7-1s-4-6-2-8Z" />
+      </>
+    ),
+    instagram: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.5" cy="6.5" r=".5" fill="currentColor" />
+      </>
+    ),
+    twitter: (
+      <>
+        <path d="m4 3 12 18h4L8 3H4Z" />
+        <path d="m4 21 6.8-8.2M13.2 11.2 20 3" />
+      </>
+    ),
+  };
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-3.5 shrink-0"
+    >
+      {shapes[brand]}
+    </svg>
   );
 }

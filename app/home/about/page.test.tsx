@@ -1,6 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { aboutSkills } from "@/lib/about.config";
+import { profile } from "@/lib/profile.config";
 
 mock.module("next/navigation", () => ({
   usePathname: () => "/home/about",
@@ -8,6 +9,7 @@ mock.module("next/navigation", () => ({
 }));
 
 const { default: AboutPage } = await import("./page");
+const { default: AboutElements } = await import("@/components/home/AboutElements");
 
 test("renders the approved Elements about-page narrative", () => {
   const markup = renderToStaticMarkup(<AboutPage />);
@@ -33,4 +35,26 @@ test("renders the approved Elements about-page narrative", () => {
   expect(markup).toContain("text-card-title");
   expect(markup).not.toContain("Portrait · 292×392");
   expect(markup).not.toContain("<footer");
+});
+
+test("renders decorative icons before every contact link label", () => {
+  const markup = renderToStaticMarkup(<AboutElements />);
+  const links = [...markup.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+  const contacts = [
+    [`mailto:${profile.contact.email}`, "Email me"],
+    [profile.contact.github, "GitHub"],
+    [profile.contact.linkedin, "LinkedIn"],
+    [profile.contact.phone, "Phone"],
+    [profile.contact.whatsapp, "WhatsApp"],
+    [profile.contact.instagram, "Instagram"],
+    [profile.contact.twitter, "Twitter"],
+    [profile.contact.resumeUrl, "Download Resume ↓"],
+  ];
+
+  for (const [href, label] of contacts) {
+    const content = links.find((link) => link[1] === href)?.[2];
+    expect(content).toBeDefined();
+    expect(content).toMatch(/^<svg\b[^>]*aria-hidden="true"/);
+    expect(content).toMatch(new RegExp(`</svg>${label}$`));
+  }
 });
