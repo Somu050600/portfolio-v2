@@ -23,4 +23,7 @@ export const registry: Partial<
     { ssr: false },
   ),
   "vt-cycle": dynamic(() => import("./treatments/VTCycle"), { ssr: false }),
+  "dead-code": dynamic(() => import("./treatments/DeadCodeCleanup"), {
+    ssr: false,
+  }),
 };

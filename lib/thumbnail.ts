@@ -11,6 +11,7 @@ export type ThumbnailKind =
   | "video"
   | "replay"
   | "liquid-distortion"
+  | "dead-code"
   | "vt-cycle";
 
 export interface Thumbnail {
@@ -51,4 +52,5 @@ export const CHEAP_KINDS = new Set<ThumbnailKind>([
   "ascii",
   "replay",
   "vt-cycle",
+  "dead-code",
 ]);

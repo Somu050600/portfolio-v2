@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import ComplianceReportDemo from "./ComplianceReportDemo";
+import DeadCodeDemo from "./DeadCodeDemo";
 import LiquidDistortionDemo from "./LiquidDistortionDemo";
 import SlidingBarDemo from "./SlidingBarDemo";
 
@@ -13,6 +14,31 @@ export type DemoEntry = {
 };
 
 export const demoRegistry: Record<string, DemoEntry> = {
+  "dead-code-reachability": {
+    label: "Explore: what keeps a page alive?",
+    Component: DeadCodeDemo,
+    how: {
+      note: "Simplified pseudocode for the analysis. Known entry points include sidebar routes, external links, callbacks, and framework pages. Pattern matching generates review candidates; it cannot prove the absence of external traffic or tenant-specific usage.",
+      lang: "ts",
+      code: `const kept = new Set(knownEntryPoints);
+let previousSize;
+
+do {
+  previousSize = kept.size;
+  const modules = walkImports(kept);
+
+  for (const module of modules) {
+    for (const target of resolveNavigation(module)) {
+      kept.add(target);
+    }
+  }
+} while (kept.size !== previousSize);
+
+const candidates = allPages.filter(page => !kept.has(page));
+// Review replacements, external entry points, and shared
+// consumers before approving any candidate for deletion.`,
+    },
+  },
   "compliance-report-views": {
     label: "Live: one dataset, three report views",
     Component: ComplianceReportDemo,
