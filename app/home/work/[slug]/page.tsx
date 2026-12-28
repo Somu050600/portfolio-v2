@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import BlockRenderer from "@/components/casestudy/BlockRenderer";
 import CaseStudyMorph from "@/components/casestudy/CaseStudyMorph";
 import CaseStudySidebar from "@/components/casestudy/CaseStudySidebar";
+import CaseStudyStats from "@/components/casestudy/CaseStudyStats";
 import {
   caseStudyArtifact,
   caseStudyCaption,
@@ -15,6 +16,7 @@ import {
 import SkipLink from "@/components/SkipLink";
 import Thumbnail from "@/components/thumbnail/Thumbnail";
 import { profile } from "@/lib/profile.config";
+import { estimateCaseStudyReadingTime } from "@/lib/case-study-reading-time";
 import {
   getAdjacentCaseStudies,
   getCaseStudySlugs,
@@ -62,6 +64,8 @@ export default async function CaseStudyPage({ params }: PageProps) {
   if (!project?.caseStudy) notFound();
 
   const { caseStudy } = project;
+  const { minutes: readingMinutes } =
+    estimateCaseStudyReadingTime(caseStudy);
   const sectionLinks = caseStudy.sections.map((s) => ({
     id: s.id,
     label: s.heading,
@@ -124,22 +128,25 @@ export default async function CaseStudyPage({ params }: PageProps) {
             <p className={`${typeStyles.lead} text-pretty text-ink-dim`}>
               {caseStudy.tagline}
             </p>
-            <p
-              className={cn(
-                caseStudyMono,
-                "text-metadata leading-normal font-normal text-ink-faint",
-              )}
-            >
-              Case study by{" "}
-              <Link
-                href="/home/about"
-                className="font-medium text-ink underline decoration-border-color underline-offset-4 transition-colors hover:text-accent"
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+              <p
+                className={cn(
+                  caseStudyMono,
+                  "text-metadata leading-normal font-normal text-ink-faint",
+                )}
               >
-                {profile.name}
-              </Link>
-              {" · "}
-              <time dateTime={buildTime}>{`Last updated ${lastUpdated}`}</time>
-            </p>
+                Case study by{" "}
+                <Link
+                  href="/home/about"
+                  className="font-medium text-ink underline decoration-border-color underline-offset-4 transition-colors hover:text-accent"
+                >
+                  {profile.name}
+                </Link>
+                {" · "}
+                <time dateTime={buildTime}>{`Last updated ${lastUpdated}`}</time>
+              </p>
+              <CaseStudyStats slug={slug} minutes={readingMinutes} />
+            </div>
             {caseStudy.tags.length > 0 && (
               <ul className="flex flex-wrap gap-2">
                 {caseStudy.tags.map((tag) => (
