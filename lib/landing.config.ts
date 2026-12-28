@@ -32,4 +32,26 @@ export const landingConfig = {
     ctaLabel: "EXPLORE",
     ctaTarget: "/home",
   },
+  /**
+   * Water-like drift of the guilloché line field behind the hero.
+   * Distances are in guilloché viewBox units (1600 wide = full hero width).
+   * Reduced motion (system setting or the hero toggle) freezes it.
+   */
+  waves: {
+    enabled: true,
+    /** "ltr" travels left → right, "rtl" right → left. */
+    direction: "ltr" as "ltr" | "rtl",
+    /** Main swell speed, viewBox units per second. */
+    speed: 100,
+    /** Fine ripple speed relative to the swell. >1 reads as water. */
+    harmonicSpeed: 1.6,
+    /** How fast the tall/short envelope drifts, relative to the swell. */
+    envelopeSpeed: 0.45,
+    /** Gentle vertical bob per line, viewBox units. 0 disables. */
+    bobAmplitude: 3,
+    /** Seconds for one full bob. */
+    bobPeriod: 5,
+    /** Frame cap. Lower saves battery. */
+    maxFps: 60,
+  },
 } as const;
