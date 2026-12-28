@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 /**
  * Root theme provider. Composes:
  *   1. next-themes  persists & applies mode (light / dark / system) via
- *                     `class` attribute on <html>. First-visit default: dark.
+ *                     `class` attribute on <html>. First-visit default: light.
  *   2. AccentProvider owns per-mode accent selection, live preview, commit.
  *   3. TooltipProvider is required by shadcn Tooltip components.
  *
