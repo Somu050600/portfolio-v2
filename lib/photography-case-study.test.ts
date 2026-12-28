@@ -9,7 +9,7 @@ test("publishes the photography pipeline through the native case-study model", (
   const project = getProjectBySlug("photography-pipeline");
   expect(getCaseStudySlugs()).toContain("photography-pipeline");
   expect(project).toMatchObject({
-    number: 7,
+    number: 8,
     title: "Engineering a Photography Portfolio Without Sacrificing the Photographs",
     category: "creative",
     status: "SHIPPED",
@@ -27,7 +27,7 @@ test("publishes the photography pipeline through the native case-study model", (
   // studies occupy consecutive slots at the start of the index.
   expect(
     orderedProjects.filter(({ caseStudy }) => caseStudy).map(({ number }) => number),
-  ).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  ).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   expect(project?.caseStudy?.sections.length).toBeGreaterThanOrEqual(12);
   expect(JSON.stringify(project?.caseStudy)).toContain("172.5 MB");
   expect(JSON.stringify(project?.caseStudy)).toContain("28.9 MB");

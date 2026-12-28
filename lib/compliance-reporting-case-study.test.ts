@@ -3,12 +3,14 @@ import { getIndexProjects, getProjectBySlug } from "./projects.config";
 
 test("leads the index with compliance reporting", () => {
   const compliance = getProjectBySlug("compliance-reporting");
+  const agentAccess = getProjectBySlug("agent-access-mcp");
   const designSystem = getProjectBySlug("design-system");
 
   // The hook above the grid teases "the one that took down Prod", so the
   // payoff is the first card rather than the second.
   expect(compliance?.number).toBe(1);
-  expect(designSystem?.number).toBe(2);
+  expect(agentAccess?.number).toBe(2);
+  expect(designSystem?.number).toBe(3);
 
   const indexNumbers = getIndexProjects().map((project) => project.number);
   expect(new Set(indexNumbers).size).toBe(indexNumbers.length);

@@ -29,7 +29,9 @@ export type Block =
         | "memory-blowup"
         | "vt-approaches"
         | "photography-pipeline"
-        | "photo-delivery";
+        | "photo-delivery"
+        | "mcp-auth-architecture"
+        | "mcp-auth-handshake";
     }
   | { type: "demo"; id: string; caption?: string }
   | { type: "vtlab" };
@@ -398,6 +400,316 @@ const projectDefinitions: ProjectDefinition[] = [
         },
       ],
     },
+  },
+  {
+    slug: "agent-access-mcp",
+    title: "Agent Access for an Internal Fleet Console",
+    category: "pro",
+    role: "Backend Engineer: design and implementation",
+    team: "Platform / Internal Tools",
+    shipped: "2026",
+    status: "SHIPPED",
+    tech: ["Go", "Model Context Protocol", "OAuth 2.1", "OIDC", "Redis"],
+    tilt: 0.5,
+    thumbnail: {
+      kind: "agent-auth",
+      alt: "Interactive terminal authenticating an agent",
+      accent: "terracotta",
+    },
+    caseStudy: {
+      tagline:
+        "The tools were the easy part. The hard part was letting an AI agent sign in as a person without building a second login system.",
+      tags: ["GO", "MODEL CONTEXT PROTOCOL", "OAUTH 2.1", "OIDC", "REDIS"],
+      hero: { accent: "orange" },
+      glance: {
+        problem:
+          "Staff wanted to query an internal fleet console from AI agents. Web-based agents only connect to tool servers over OAuth, and the console was an OAuth client of the company SSO, not an OAuth server.",
+        decision:
+          "Put a thin OAuth authorization-server facade inside the existing API gateway. Its login step is the existing SSO flow, and the access token it issues is the existing staff token with a new type.",
+        outcome:
+          "One-click sign-in from a terminal agent and two web chat assistants. No new auth service, no new database tables, and the dashboard login flow is unchanged.",
+      },
+      sections: [
+        {
+          id: "agents-needed-door",
+          heading: "Agents Needed a Door, Not a Password",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "The company runs an internal fleet console: a dashboard over every customer deployment. It shows deployment health, agent heartbeats, license entitlements, usage against paid limits, and control-plane and data-plane service status. Staff sign in through the company SSO, and the Go API gateway behind the dashboard serves around a dozen read endpoints.",
+              emphasis: ["fleet console"]
+            },
+            {
+              type: "paragraph",
+              text: "People kept asking the same questions of that data: which deployments have licenses expiring this month? Which tenants stopped reporting? Who is close to their database limit? Those questions suit an AI agent perfectly, as long as the agent can reach the data.",
+              emphasis: ["which deployments have licenses expiring this month?", "Which tenants stopped reporting?"]
+            },
+            {
+              type: "paragraph",
+              text: "The Model Context Protocol (MCP) is the standard way to hand an agent a set of tools. The first version was simple: an MCP endpoint on the gateway, authenticated by a staff token the user pasted into their agent's config. It worked in a terminal agent. It fell apart everywhere else:",
+              emphasis: ["Model Context Protocol (MCP)"]
+            },
+            {
+              type: "list",
+              items: [
+                { title: "Web assistants don't take pasted tokens.", text: "Their \"add custom connector\" dialogs only speak OAuth. You paste a URL, the assistant discovers how to log in, and the user clicks through a browser consent flow." },
+                { title: "Pasted tokens are copy-paste secrets.", text: "They end up in dotfiles, shell history and screenshots, and nothing refreshes them when they expire." },
+                { title: "The gateway couldn't issue tokens to third parties.", text: "It was an OAuth client of the company SSO. MCP clients need an OAuth authorization server they can discover and register with." }
+              ]
+            },
+            {
+              type: "callout",
+              accent: "orange",
+              text: "The question was not “how do we add auth to an MCP server?” It was “where should the authorization server live, when we don't want to run one?”"
+            }
+          ]
+        },
+        {
+          id: "constraints-picked-architecture",
+          heading: "The Constraints Picked the Architecture",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "The team settled the constraints before any code was written:"
+            },
+            {
+              type: "list",
+              ordered: true,
+              items: [
+                { text: "No separate auth server. Nobody wanted a new service to deploy, patch and keep highly available for an internal tool." },
+                { text: "Reuse the existing SSO login. One identity, one allowlist of company domains, one place where staff accounts are provisioned." },
+                { text: "Read-only, and limited to fleet and license data for the first release." },
+                { text: "Re-authenticating after the working-day token expires is acceptable. No refresh-token machinery." },
+                { text: "The gateway is already public. There's no new network exposure to justify." }
+              ]
+            },
+            {
+              type: "paragraph",
+              text: "That left three realistic options:"
+            },
+            {
+              type: "list",
+              items: [
+                { title: "Stand up a dedicated authorization server", text: "Violates constraint 1. A new stateful service, a new client database, and a second place to manage who counts as staff." },
+                { title: "Point agents straight at the SSO provider", text: "The SSO provider issues tokens for its APIs, not for our tool server. It won't do dynamic registration for arbitrary agent platforms, or bind tokens to our resource. We'd still need something to turn \"SSO says this is alice@company\" into \"alice may call these tools\"." },
+                { title: "A thin authorization-server facade inside the gateway ✅", text: "Four small endpoints. The login step delegates to the SSO flow the gateway already runs, and the token is the staff token the gateway already knows how to verify and revoke." }
+              ]
+            },
+            {
+              type: "paragraph",
+              text: "The facade won because nearly all of it was already there. The gateway already had SSO login with PKCE and nonce checks, a domain allowlist, just-in-time staff provisioning, a signed staff token with role claims, and a per-user revocation cutoff in Redis. What it lacked was the protocol surface agents expect: discovery documents, client registration, an authorize endpoint, and a token endpoint.",
+              emphasis: ["protocol surface"]
+            }
+          ]
+        },
+        {
+          id: "architecture",
+          heading: "Architecture",
+          blocks: [
+            {
+              type: "diagram",
+              kind: "mcp-auth-architecture"
+            },
+            {
+              type: "paragraph",
+              text: "Three boundaries mattered:"
+            },
+            {
+              type: "list",
+              items: [
+                { title: "The MCP server and the OAuth facade are one package", text: "The dashboard package knows nothing about agents. It exposes one generic hook, and the agent package plugs into it. Keeping the dependency one-way also avoided an import cycle with the existing role-based access control (RBAC) package." },
+                { title: "The tools reuse the dashboard's service layer", text: "An agent's list_clients and the dashboard's clients table run the same query with the same sort order. There's no second data path that could drift." },
+                { title: "All new state is short-lived", text: "It lives in the Redis cache that already existed. No migrations and no new tables." }
+              ]
+            }
+          ]
+        },
+        {
+          id: "handshake-end-to-end",
+          heading: "The Handshake, End to End",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "This is the full discovery-to-first-tool-call flow. Every step is a published spec, which is why three different agent platforms worked without per-client code."
+            },
+            {
+              type: "diagram",
+              kind: "mcp-auth-handshake"
+            },
+            {
+              type: "paragraph",
+              text: "A few details that make it pleasant to use:"
+            },
+            {
+              type: "list",
+              items: [
+                { title: "The SSO redirect URL didn't change.", text: "The agent flow rides through the dashboard's existing callback, so the identity-provider console needed no changes and no second OAuth app." },
+                { title: "Re-authentication is mostly invisible.", text: "After 12 hours the agent gets a 401 and restarts the flow. The user's SSO session is usually still alive, so it's a quick browser bounce, not a password prompt." },
+                { title: "Failures go back to the agent, not the dashboard.", text: "If sign-in fails after the SSO step (the user cancels, or the account isn't allowed), the browser returns to the agent's redirect with a standard OAuth error. Without that, the agent's login window would wait until it timed out." }
+              ]
+            }
+          ]
+        },
+        {
+          id: "reusing-the-login",
+          heading: "Reusing the Login Without Forking It",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "The riskiest part was touching a login flow that staff use every day. The rule I set: the dashboard login must not gain any agent-specific branches.",
+              emphasis: ["the dashboard login must not gain any agent-specific branches."]
+            },
+            {
+              type: "paragraph",
+              text: "The existing SSO flow already stored a login attempt in Redis, keyed by the OAuth state, holding the PKCE verifier and nonce. I added one generic, opaque field to it, plus a small hook interface:"
+            },
+            {
+              type: "paragraph",
+              text: "The callback does exactly what it did before: validate the ID token, check the domain, provision the staff user. Then it asks one question: does this attempt carry a handoff payload?"
+            },
+            {
+              type: "list",
+              items: [
+                { title: "No payload:", text: "mint the dashboard token and redirect to the dashboard, byte-for-byte the old behaviour." },
+                { title: "Payload:", text: "give the verified email and the payload to whichever package registered the hook, and follow the redirect it returns." }
+              ]
+            },
+            {
+              type: "paragraph",
+              text: "The agent package registers itself as the handoff at startup, and only when agent OAuth is configured. With it switched off, the hook is never set, and a handoff state can't complete, so the flow fails closed."
+            }
+          ]
+        },
+        {
+          id: "registration-without-client-table",
+          heading: "Registration Without a Client Table",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "MCP clients expect Dynamic Client Registration: they POST their redirect URIs and get back a client_id. The standard approach stores every registered client, which means a table, cleanup jobs and an admin UI.",
+              emphasis: ["Dynamic Client Registration"]
+            },
+            {
+              type: "paragraph",
+              text: "I noticed we didn't actually need per-client identity. There were three known agent platforms, and one of them has no field for a client ID at all; it only self-registers. So registration became stateless:"
+            },
+            {
+              type: "list",
+              items: [
+                { title: "Every allowed client gets the same fixed client ID.", text: "Nothing is persisted." },
+                { title: "The real gate is the redirect URI.", text: "Web platforms must match a configured allowlist exactly. Terminal agents use loopback redirects on a random port, which RFC 8252 explicitly allows." },
+                { title: "Public client with PKCE.", text: "There are no client secrets to leak or rotate; PKCE S256 is mandatory." },
+                { title: "Adding a platform is a config change:", text: "add its callback URL to the allowlist. When a third assistant was added, that was the entire integration." }
+              ]
+            }
+          ]
+        },
+        {
+          id: "one-token-format-two-audiences",
+          heading: "One Token Format, Two Audiences",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "The gateway already issued a signed staff token with the user's role, verified by middleware and revocable through a per-user cutoff timestamp. Rather than invent a second format, the agent token is a staff token with a different typ claim:"
+            },
+            {
+              type: "list",
+              items: [
+                { title: "Strict audience separation.", text: "I split verification out of the dashboard middleware into a helper that takes the expected type. The dashboard explicitly rejects agent tokens, and the MCP endpoint accepts nothing else." },
+                { title: "Revocation came for free.", text: "Signing out of the dashboard, or an admin changing a user's role, invalidates that user's agent tokens too. It's the same cutoff and the same check." },
+                { title: "The role is read fresh at /token time,", text: "so a demoted user can't mint a token with their old role." },
+                { title: "No refresh tokens.", text: "A 12-hour token plus a near-silent re-auth covers the use case, and it avoids storing and rotating long-lived refresh credentials." }
+              ]
+            }
+          ]
+        },
+        {
+          id: "the-mcp-server-itself",
+          heading: "The MCP Server Itself",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "With auth settled, the tool server was deliberately boring."
+            },
+            {
+              type: "list",
+              items: [
+                { title: "Transport: stateless streamable HTTP with JSON responses.", text: "No server-side session and no SSE stream, just request in and response out. Any gateway replica can serve any call behind the load balancer." },
+                { title: "The official Go SDK, not hand-rolled JSON-RPC.", text: "I moved to the official SDK so that protocol-version negotiation, capabilities and bearer-auth plumbing follow the spec as it evolves." },
+                { title: "Nine read tools, one generic wrapper.", text: "Each tool is a typed Go function over an input struct. The input schema is generated from the struct with a few constraints layered on. Every tool shares one wrapper that checks RBAC read permission." },
+                { title: "Tool annotations.", text: "Every tool is marked readOnly, idempotent, non-destructive and closed-world." },
+                { title: "Server instructions for the model.", text: "A short paragraph sent at initialize tells the agent domain facts that tool descriptions can't." }
+              ]
+            }
+          ]
+        },
+        {
+          id: "shipping-it-reviewably",
+          heading: "Shipping It Reviewably",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "The finished change was about 3,000 lines, around 40% of it tests. Nobody reviews 3,000 lines well, so I split it into two stacked pull requests, each safe to merge on its own:"
+            },
+            {
+              type: "list",
+              ordered: true,
+              items: [
+                { title: "Auth:", text: "the login handoff hooks, token-type separation and the OAuth facade. Once merged, the full sign-in flow works and issues tokens, but no endpoint accepts them yet." },
+                { title: "Server:", text: "the SDK, the tools and the MCP endpoint. Small and self-contained, and it's the only part that changes module dependencies." }
+              ]
+            },
+            {
+              type: "paragraph",
+              text: "Checking out the second branch's tip gives exactly the reviewed tree, so splitting introduced no drift."
+            }
+          ]
+        },
+        {
+          id: "trade-offs",
+          heading: "Trade-offs I Made Deliberately",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "These were conscious choices for an internal, read-only first release. Each one would be revisited before the scope grows."
+            },
+            {
+              type: "list",
+              items: [
+                { title: "One shared client ID", text: "We can't revoke, rate-limit or audit a single agent platform separately. Logs show which user, not which agent." },
+                { title: "No refresh tokens", text: "Users re-authenticate every 12 hours. Usually a silent SSO bounce." },
+                { title: "Shared revocation with the dashboard", text: "Signing out of the dashboard also signs your agents out. It's the safer default." },
+                { title: "The token carries the user's full role", text: "If write tools arrive, an admin's agent would inherit admin powers." },
+                { title: "Auth facade lives in the gateway", text: "Auth changes ship with gateway releases, and the gateway owns more protocol surface. It avoids a whole new service." },
+                { title: "Stateless transport", text: "No server push, progress notifications or long-running streams. Every tool is a fast read, so there was nothing to stream." }
+              ]
+            }
+          ]
+        },
+        {
+          id: "what-id-do-next",
+          heading: "What I'd Do Next",
+          blocks: [
+            {
+              type: "list",
+              ordered: true,
+              items: [
+                { text: "Per-client identity when it earns its keep. Keep registration stateless, but derive a stable client ID from the redirect-URI host." },
+                { text: "An agent-scoped role. Issue agent tokens with a capped read role, independent of the user's dashboard role, and gate future write tools on explicit scopes." },
+                { text: "Output schemas, once the data is ready for them. Add explicit DTOs for tool results." },
+                { text: "Upgrade the SDK and delete the shim when the workspace-wide JWT bump happens for its own reasons." },
+                { text: "Observability for agents. Per-tool latency, error rates and caller breakdowns." }
+              ]
+            },
+            {
+              type: "callout",
+              accent: "orange",
+              text: "Authorization architecture decides who an agent is. The login architecture you already have usually decides how cheaply you can answer that. The best part of this project was the auth server I didn't have to build."
+            }
+          ]
+        }
+      ]
+    }
   },
   {
     slug: "design-system",

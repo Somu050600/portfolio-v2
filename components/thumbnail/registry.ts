@@ -26,4 +26,5 @@ export const registry: Partial<
   "dead-code": dynamic(() => import("./treatments/DeadCodeCleanup"), {
     ssr: false,
   }),
+  "agent-auth": dynamic(() => import("./treatments/AgentAuth"), { ssr: false }),
 };
