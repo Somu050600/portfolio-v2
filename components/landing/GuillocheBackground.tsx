@@ -3,6 +3,8 @@ import {
   GUILLOCHE_VIEWBOX,
   getGuillochePaths,
 } from "@/lib/guilloche";
+import type { CSSProperties } from "react";
+import GuillocheWaves, { type GuillocheWaveMotion } from "./GuillocheWaves";
 
 /**
  * GuillocheBackground
@@ -11,9 +13,10 @@ import {
  * guilloché influence only, with no reproduction of any real banknote or
  * protected security-print artwork.
  *
- * Renders as a server component: pure SVG, no client JS, no hydration.
- * Path geometry is generated once at module scope and cached by parameter
- * pair, so switching props at most adds one extra computation per pair.
+ * The static SVG is rendered on the server (first paint, no-JS and
+ * reduced-motion state). When `motion` is given, a small client layer
+ * (GuillocheWaves) takes over with a canvas that drifts the same geometry
+ * like water. The SVG paths stay out of the client bundle.
  *
  * Payload at the default settings (measured, 113 paths):
  * raw 75.8 KB · gzip 24.8 KB · brotli 13.3 KB
@@ -28,6 +31,8 @@ type GuillocheBackgroundProps = {
   lightness?: number;
   /** Fade pattern opacity behind the headline so type stays legible. */
   centreRelief?: boolean;
+  /** Water-like drift. Omit (or `enabled: false`) for the static engraving. */
+  motion?: GuillocheWaveMotion;
   className?: string;
 };
 
@@ -39,11 +44,16 @@ export function GuillocheBackground({
   density = 11,
   lightness = 0.26,
   centreRelief = true,
+  motion,
   className = "",
 }: GuillocheBackgroundProps) {
   const paths = getGuillochePaths(amplitude, density);
+  const maskStyle: CSSProperties | undefined = centreRelief
+    ? { maskImage: CENTRE_RELIEF_MASK, WebkitMaskImage: CENTRE_RELIEF_MASK }
+    : undefined;
+  const animated = motion?.enabled === true;
 
-  return (
+  const svg = (
     <svg
       aria-hidden="true"
       focusable="false"
@@ -52,15 +62,12 @@ export function GuillocheBackground({
       // at every viewport shape; the cost is that stroke widths would scale
       // non-uniformly, which vector-effect="non-scaling-stroke" cancels out.
       preserveAspectRatio="none"
-      className={`pointer-events-none absolute inset-0 h-full w-full ${className}`.trim()}
-      style={
-        centreRelief
-          ? {
-              maskImage: CENTRE_RELIEF_MASK,
-              WebkitMaskImage: CENTRE_RELIEF_MASK,
-            }
-          : undefined
+      className={
+        animated
+          ? "absolute inset-0 h-full w-full"
+          : `pointer-events-none absolute inset-0 h-full w-full ${className}`.trim()
       }
+      style={animated ? undefined : maskStyle}
     >
       <g
         fill="none"
@@ -73,6 +80,21 @@ export function GuillocheBackground({
         ))}
       </g>
     </svg>
+  );
+
+  if (!motion || !animated) return svg;
+
+  return (
+    <GuillocheWaves
+      amplitude={amplitude}
+      density={density}
+      lightness={lightness}
+      motion={motion}
+      className={className}
+      style={maskStyle}
+    >
+      {svg}
+    </GuillocheWaves>
   );
 }
 
