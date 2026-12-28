@@ -265,6 +265,32 @@ html[data-intro-seen] [data-intro-overlay] {
   mix-blend-mode: normal;
 }
 
+/* --------------------------------------------------------------------------
+   Native React View Transitions CSS animations replacing WAAPI
+   -------------------------------------------------------------------------- */
+html[data-vt-nav="circle"] ::view-transition-new(root) {
+  animation: circle-reveal var(--vt-duration, 1500ms) cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+}
+html[data-vt-nav="shade"] ::view-transition-new(root) {
+  animation: shade-pull var(--vt-duration, 700ms) cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+html[data-vt-theme="true"] ::view-transition-new(root) {
+  animation: slant-wipe 600ms cubic-bezier(.7,0,.3,1) forwards !important;
+}
+
+@keyframes circle-reveal {
+  from { clip-path: circle(0% at var(--vt-cx, 50%) var(--vt-cy, 50%)); }
+  to { clip-path: circle(var(--vt-r, 100%) at var(--vt-cx, 50%) var(--vt-cy, 50%)); }
+}
+@keyframes shade-pull {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes slant-wipe {
+  from { clip-path: polygon(0% 0%, 0% 0%, -40% 100%, -40% 100%); }
+  to { clip-path: polygon(0% 0%, 140% 0%, 100% 100%, -40% 100%); }
+}
+
 /* Freeze the root group when the old and new documents have different root
    geometry. Otherwise the UA group animation tweens the root snapshot's
    width/height for 250ms and the whole page slides while the circle opens.

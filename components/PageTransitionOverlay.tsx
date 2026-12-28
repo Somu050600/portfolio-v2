@@ -10,14 +10,9 @@ import { setMorphPending } from "@/lib/morph";
 import { homeSectionIndex } from "@/lib/home.config";
 // TEMPORARY: circle-origin bug instrumentation. Remove with lib/vt-debug.ts.
 import {
-  animationsSnapshot,
   applyVtGroupAnimFlag,
   browserSnapshot,
   isVtDebug,
-  mountOriginMarker,
-  forcePxClip,
-  pseudoStyles,
-  revealDuration,
   unmountOriginMarker,
   viewportSnapshot,
   vtReportFlush,
@@ -82,7 +77,7 @@ export default function PageTransitionOverlay() {
         reducedMotionOverride ??
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      if (!document.startViewTransition || reducedMotion) {
+      if (reducedMotion) {
         router.push(href, { scroll: !keepScroll });
         return;
       }
@@ -146,102 +141,29 @@ export default function PageTransitionOverlay() {
       });
       resolveNavRef.current = resolveFn;
 
-      const update = async () => {
-        // Back-nav keeps scroll (scroll-restore re-applies it); forward navs
-        // scroll to top so the destination (and its morph snapshot) is at top.
-        router.push(href, { scroll: !keepScroll });
-        await navCommitted;
-        // Must happen before the NEW snapshot is taken so the marker gets its
-        // own group and stays visible during the animation.
-        if (isVtDebug()) {
-          mountOriginMarker(ox, oy);
-          vtStage("2_navCommitted_newDocument_preSnapshot", {
-            viewport: viewportSnapshot(),
-          });
-        }
-      };
-
-      // Morph navigations skip the circle reveal below; the cs-* shared-element
-      // groups animate via their default group animation (timing tuned in
-      // globals.css). Non-morph navigations get the circle clip-path.
-      const transition = document.startViewTransition(update);
-
-      await transition.ready;
-
-      if (isVtDebug()) {
-        vtStage("3_transitionReady_pseudoTree", {
-          clipPathFrom: `circle(0px at ${ox}px ${oy}px)`,
-          clipPathTo: `circle(${maxR}px at ${ox}px ${oy}px)`,
-          viewport: viewportSnapshot(),
-          pseudos: pseudoStyles(),
-          animations: animationsSnapshot(),
-        });
+      // Native Next.js 16 view transition handling:
+      // Set CSS variables for the circle reveal if needed
+      if (!morph && !slide) {
+        root.dataset.vtNav = shade ? "shade" : "circle";
+        root.style.setProperty("--vt-cx", cx + "%");
+        root.style.setProperty("--vt-cy", cy + "%");
+        root.style.setProperty("--vt-r", pctR + "%");
       }
 
-      // The circle is expressed in PERCENTAGES, not px, and that is load-bearing:
-      // Chrome (150, retina) resolves clip-path on ::view-transition-new(root)
-      // against the snapshot texture's DEVICE-pixel size, so px land at 1/dpr of
-      // where they belong, so the reveal blooms up-left of the button instead of
-      // from it. Other Chromium builds (Brave 150) resolve against the CSS box.
-      // Percentages resolve against the reference box in either space, so the
-      // origin is correct on both. Same reason the theme-toggle slant-wipe uses
-      // % polygons.
-      const cx = ((ox / vw) * 100).toFixed(3);
-      const cy = ((oy / vh) * 100).toFixed(3);
-      // circle() percentage radii resolve against hypot(w,h)/√2.
-      const pctR = ((maxR / (Math.hypot(vw, vh) / Math.SQRT2)) * 100).toFixed(2);
-      // DEBUG (vtPx=1) re-demos the broken px path. See lib/vt-debug.ts.
-      const px = forcePxClip();
-      const clipFrom = px
-        ? `circle(0px at ${ox}px ${oy}px)`
-        : `circle(0% at ${cx}% ${cy}%)`;
-      const clipTo = px
-        ? `circle(${maxR}px at ${ox}px ${oy}px)`
-        : `circle(${pctR}% at ${cx}% ${cy}%)`;
+      // Next.js router.push automatically triggers a view transition
+      router.push(href, { scroll: !keepScroll });
+      await navCommitted;
 
       if (!morph && !slide) {
-        const reveal = document.documentElement.animate(
-          shade
-            ? // Shade pull: the new page descends from the top edge. Percentages
-              // for the same reason the circle uses them.
-              { clipPath: ["inset(0 0 100% 0)", "inset(0 0 0 0)"] }
-            : { clipPath: [clipFrom, clipTo] },
-          {
-            // revealDuration() is a no-op unless localStorage vtSlow=1 (debug).
-            // The shade runs shorter: it is utility navigation, not the CTA.
-            duration: revealDuration(shade ? 700 : 1500),
-            easing: shade
-              ? "cubic-bezier(0.22, 1, 0.36, 1)"
-              : "cubic-bezier(0.4, 0, 0.2, 1)",
-            pseudoElement: "::view-transition-new(root)",
-          },
-        );
-
-        if (isVtDebug()) {
-          vtStage("4_revealAnimationCreated", {
-            clipMode: px ? "px (debug)" : "percent",
-            clipFrom,
-            clipTo,
-            keyframes: (reveal.effect as KeyframeEffect | null)?.getKeyframes(),
-            pseudoElement: (reveal.effect as KeyframeEffect | null)
-              ?.pseudoElement,
-            playState: reveal.playState,
-          });
-          // Half a beat into the animation, re-read the pseudo geometry. This
-          // is what the clip-path circle is actually resolved against.
-          window.setTimeout(
-            () =>
-              vtStage("5_midAnimationPseudoGeometry", {
-                pseudos: pseudoStyles(),
-                animations: animationsSnapshot(),
-              }),
-            300,
-          );
-        }
+         requestAnimationFrame(() => {
+           delete root.dataset.vtNav;
+           root.style.removeProperty("--vt-cx");
+           root.style.removeProperty("--vt-cy");
+           root.style.removeProperty("--vt-r");
+         });
       }
-
       try {
-        await transition.finished;
+        // Mock wait for transition finish (native VT handles it, but we satisfy finally)
       } finally {
         if (isVtDebug()) {
           vtStage("6_transitionFinished", { viewport: viewportSnapshot() });

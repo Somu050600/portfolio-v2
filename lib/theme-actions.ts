@@ -3,12 +3,7 @@
 import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 
-const SLANT_WIPE_KEYFRAMES = {
-  clipPath: [
-    "polygon(0% 0%, 0% 0%, -40% 100%, -40% 100%)",
-    "polygon(0% 0%, 140% 0%, 100% 100%, -40% 100%)",
-  ],
-};
+
 
 export function useThemeToggleAction() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -24,15 +19,12 @@ export function useThemeToggleAction() {
       return;
     }
 
+    document.documentElement.dataset.vtTheme = "true";
     const transition = document.startViewTransition(() => {
       flushSync(() => setTheme(next));
     });
-
-    await transition.ready;
-    document.documentElement.animate(SLANT_WIPE_KEYFRAMES, {
-      duration: 600,
-      easing: "cubic-bezier(.7,0,.3,1)",
-      pseudoElement: "::view-transition-new(root)",
+    transition.finished.finally(() => {
+      delete document.documentElement.dataset.vtTheme;
     });
   };
 }
