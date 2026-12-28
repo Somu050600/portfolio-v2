@@ -95,7 +95,7 @@ export type ThemeDraft = {
 };
 
 export const THEME_DEFAULTS: ThemeDraft = {
-  mode: "dark",
+  mode: "light",
   darkAccent: "emerald",
   lightAccent: "terracotta",
 };
