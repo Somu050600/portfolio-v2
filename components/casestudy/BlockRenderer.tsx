@@ -10,6 +10,10 @@ import {
   caseStudyProse,
 } from "./case-study-classes";
 import DemoBlock from "./DemoBlock";
+import {
+  McpAuthArchitectureDiagram,
+  McpAuthHandshakeDiagram,
+} from "./McpAuthDiagrams";
 import VTLab from "./VTLab";
 
 function TokenMismatchDiagram() {
@@ -550,8 +554,10 @@ function BlockItem({ block }: { block: Block }) {
       if (block.kind === "photography-pipeline")
         return <PhotographyPipelineDiagram />;
       if (block.kind === "photo-delivery") return <PhotoDeliveryDiagram />;
-      if (block.kind === "mcp-auth-architecture") return <McpAuthArchitectureDiagram />;
-      if (block.kind === "mcp-auth-handshake") return <McpAuthHandshakeDiagram />;
+      if (block.kind === "mcp-auth-architecture")
+        return <McpAuthArchitectureDiagram />;
+      if (block.kind === "mcp-auth-handshake")
+        return <McpAuthHandshakeDiagram />;
       return null;
 
     case "demo":
@@ -572,85 +578,5 @@ export default function BlockRenderer({ blocks }: { blocks: Block[] }) {
         <BlockItem key={i} block={block} />
       ))}
     </div>
-  );
-}
-
-
-function McpAuthArchitectureDiagram() {
-  return (
-    <figure className={cn("not-prose", caseStudyArtifact, "my-8")} data-cs-artifact>
-      <div className="overflow-x-auto rounded-xl border border-border-color bg-surface p-4">
-        <p className="mb-4 font-mono text-metadata tracking-[0.15em] text-ink-faint uppercase">
-          Architecture
-        </p>
-        <pre className="text-[10px] sm:text-xs leading-tight text-ink">
-          {`
-┌──────────────────────┐        ┌──────────────────────────────────────────────────┐        ┌──────────────┐
-│      AI agent        │        │                 API gateway (Go)                 │        │  Company SSO │
-│  (terminal / web     │        │                                                  │        │    (OIDC)    │
-│   chat assistant)    │        │  ┌───────────────────┐   ┌────────────────────┐  │        └──────▲───────┘
-│                      │ bearer │  │  MCP endpoint     │   │  OAuth facade      │  │   OIDC        │
-│  MCP client ─────────┼────────┼─▶│  (resource server)│   │  · discovery docs  │  │   login       │
-│                      │        │  │  9 read tools     │   │  · /register (DCR) │──┼───────────────┘
-│  OAuth client ───────┼────────┼──┼───────────────────┼──▶│  · /authorize      │  │
-│                      │        │  └────────┬──────────┘   │  · /token          │  │
-└──────────────────────┘        │           │ reuse        └─────────┬──────────┘  │
-                                │           ▼                        │ handoff     │
-                                │  ┌───────────────────┐   ┌─────────▼──────────┐  │
-                                │  │ existing fleet    │   │ existing SSO login │  │
-                                │  │ service layer     │   │ + staff tokens     │  │
-                                │  └───────────────────┘   └─────────┬──────────┘  │
-                                └────────────────────────────────────┼─────────────┘
-                                                                     ▼
-                                                        ┌──────────────────────────┐
-                                                        │ Redis: login state,      │
-                                                        │ one-time codes,          │
-                                                        │ revocation cutoffs       │
-                                                        └──────────────────────────┘
-          `.trim()}
-        </pre>
-      </div>
-    </figure>
-  );
-}
-
-function McpAuthHandshakeDiagram() {
-  return (
-    <figure className={cn("not-prose", caseStudyArtifact, "my-8")} data-cs-artifact>
-      <div className="overflow-x-auto rounded-xl border border-border-color bg-surface p-4">
-        <p className="mb-4 font-mono text-metadata tracking-[0.15em] text-ink-faint uppercase">
-          The Handshake, End to End
-        </p>
-        <pre className="text-[10px] sm:text-xs leading-tight text-ink">
-          {`
-Agent                         Gateway                               SSO
-  │  POST /mcp (no token)       │                                    │
-  │────────────────────────────▶│                                    │
-  │  401 + WWW-Authenticate:    │                                    │
-  │  resource_metadata=…, scope │   (1) challenge — RFC 9728         │
-  │◀────────────────────────────│                                    │
-  │  GET protected-resource md  │   (2) "who issues tokens for me"   │
-  │  GET auth-server metadata   │   (3) endpoints, PKCE S256 — 8414  │
-  │  POST /register             │   (4) dynamic registration — 7591  │
-  │◀──── client_id ─────────────│                                    │
-  │                             │                                    │
-  │  browser → /authorize       │   (5) PKCE challenge, state,       │
-  │  (code_challenge, resource) │       resource indicator — 8707    │
-  │                             │── agent request tucked into ──────▶│
-  │                             │   the SSO login attempt            │
-  │                             │                                    │ user signs in
-  │                             │◀── existing SSO callback ──────────│
-  │                             │   (6) handoff: mint one-time code  │
-  │◀── 302 redirect_uri?code&state&iss ──  (7) issuer echo — 9207    │
-  │                             │                                    │
-  │  POST /token (code+verifier)│   (8) single-use, PKCE-verified    │
-  │◀──── 12h access token ──────│                                    │
-  │                             │                                    │
-  │  POST /mcp  tools/call      │   (9) verify type, role, cutoff    │
-  │◀──── structured result ─────│                                    │
-          `.trim()}
-        </pre>
-      </div>
-    </figure>
   );
 }
