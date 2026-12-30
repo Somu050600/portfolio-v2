@@ -80,3 +80,23 @@ test("renders the compliance pipeline with the verified production boundary", ()
   expect(html).not.toContain("Puppeteer");
   expect(html).not.toContain("Each request = one full Chromium instance");
 });
+
+test("renders the MCP auth diagrams as laid-out markup, not box-drawing text", () => {
+  const html = renderToStaticMarkup(
+    <BlockRenderer
+      blocks={[
+        { type: "diagram", kind: "mcp-auth-architecture" },
+        { type: "diagram", kind: "mcp-auth-handshake" },
+      ]}
+    />,
+  );
+
+  expect(html).not.toContain("<pre");
+  expect(html).not.toMatch(/[\u2500-\u257f]/);
+  expect(html).toContain("OAuth facade");
+  expect(html).toContain("Company SSO");
+  for (const rfc of [9728, 8414, 7591, 8707, 9207]) {
+    expect(html).toContain(`RFC ${rfc}`);
+  }
+  expect(html.match(/data-cs-artifact/g)).toHaveLength(2);
+});

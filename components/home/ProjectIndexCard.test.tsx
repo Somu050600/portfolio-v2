@@ -39,8 +39,8 @@ test("prints ordinals that match configuration order", () => {
   );
   expect(projects.slice(0, 4).map((project) => project.slug)).toEqual([
     "compliance-reporting",
+    "agent-access-mcp",
     "design-system",
     "dead-code-cleanup",
-    "view-transitions",
   ]);
 });

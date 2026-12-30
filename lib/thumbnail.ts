@@ -12,7 +12,8 @@ export type ThumbnailKind =
   | "replay"
   | "liquid-distortion"
   | "dead-code"
-  | "vt-cycle";
+  | "vt-cycle"
+  | "agent-auth";
 
 export interface Thumbnail {
   kind: ThumbnailKind;
@@ -53,4 +54,5 @@ export const CHEAP_KINDS = new Set<ThumbnailKind>([
   "replay",
   "vt-cycle",
   "dead-code",
+  "agent-auth",
 ]);

@@ -93,7 +93,7 @@ test("dynamic route metadata preserves each full title and stable index", async 
   ]);
 
   expect(getOgInputForPath("/home/work/photography-pipeline")?.index).toBe(
-    "07",
+    "08",
   );
   expect(getOgInputForPath("/home/playground/fluid-sim")?.index).toBe("02");
 });

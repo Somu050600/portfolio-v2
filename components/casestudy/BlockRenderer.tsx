@@ -10,6 +10,10 @@ import {
   caseStudyProse,
 } from "./case-study-classes";
 import DemoBlock from "./DemoBlock";
+import {
+  McpAuthArchitectureDiagram,
+  McpAuthHandshakeDiagram,
+} from "./McpAuthDiagrams";
 import VTLab from "./VTLab";
 
 function TokenMismatchDiagram() {
@@ -550,6 +554,10 @@ function BlockItem({ block }: { block: Block }) {
       if (block.kind === "photography-pipeline")
         return <PhotographyPipelineDiagram />;
       if (block.kind === "photo-delivery") return <PhotoDeliveryDiagram />;
+      if (block.kind === "mcp-auth-architecture")
+        return <McpAuthArchitectureDiagram />;
+      if (block.kind === "mcp-auth-handshake")
+        return <McpAuthHandshakeDiagram />;
       return null;
 
     case "demo":
