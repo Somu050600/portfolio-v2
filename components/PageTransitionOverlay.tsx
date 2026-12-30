@@ -143,6 +143,12 @@ export default function PageTransitionOverlay() {
 
       // Native Next.js 16 view transition handling:
       // Set CSS variables for the circle reveal if needed
+      // Percentages, not px: Chrome resolves clip-path on
+      // ::view-transition-new(root) in device pixels, so px land at 1/dpr.
+      const cx = ((ox / vw) * 100).toFixed(3);
+      const cy = ((oy / vh) * 100).toFixed(3);
+      // circle() percentage radii resolve against hypot(w,h)/√2.
+      const pctR = ((maxR / (Math.hypot(vw, vh) / Math.SQRT2)) * 100).toFixed(2);
       if (!morph && !slide) {
         root.dataset.vtNav = shade ? "shade" : "circle";
         root.style.setProperty("--vt-cx", cx + "%");
