@@ -255,14 +255,37 @@ html[data-intro-seen] [data-intro-overlay] {
 }
 
 /* ==========================================================================
-   VIEW TRANSITIONS: disable default cross-fade so WAAPI clip-path is sole visual.
-   Theme toggle uses a slant-wipe; page transitions use a circle-reveal.
+   VIEW TRANSITIONS: disable default cross-fade so the clip-path reveal is the sole visual.
+   Theme toggle uses a slant-wipe; page transitions use a circle-reveal or shade.
    Both animate ::view-transition-new(root); old sits underneath.
    ========================================================================== */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+html[data-vt-nav="circle"]::view-transition-new(root) {
+  animation: circle-reveal var(--vt-duration, 1500ms) cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+html[data-vt-nav="shade"]::view-transition-new(root) {
+  animation: shade-pull var(--vt-duration, 700ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-vt-theme]::view-transition-new(root) {
+  animation: slant-wipe 600ms cubic-bezier(0.7, 0, 0.3, 1) both;
+}
+
+@keyframes circle-reveal {
+  from { clip-path: circle(0% at var(--vt-cx, 50%) var(--vt-cy, 50%)); }
+  to { clip-path: circle(var(--vt-r, 100%) at var(--vt-cx, 50%) var(--vt-cy, 50%)); }
+}
+@keyframes shade-pull {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes slant-wipe {
+  from { clip-path: polygon(0% 0%, 0% 0%, -40% 100%, -40% 100%); }
+  to { clip-path: polygon(0% 0%, 140% 0%, 100% 100%, -40% 100%); }
 }
 
 /* Freeze the root group when the old and new documents have different root
