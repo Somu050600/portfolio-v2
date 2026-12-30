@@ -10,9 +10,14 @@ import { setMorphPending } from "@/lib/morph";
 import { homeSectionIndex } from "@/lib/home.config";
 // TEMPORARY: circle-origin bug instrumentation. Remove with lib/vt-debug.ts.
 import {
+  animationsSnapshot,
   applyVtGroupAnimFlag,
   browserSnapshot,
   isVtDebug,
+  mountOriginMarker,
+  forcePxClip,
+  pseudoStyles,
+  revealDuration,
   unmountOriginMarker,
   viewportSnapshot,
   vtReportFlush,
@@ -29,10 +34,9 @@ import {
  *   2. callback: calls router.push(), then waits for a Promise.
  *   3. usePathname() detects the new route is committed → resolves the Promise.
  *   4. browser snapshots the NEW page.
- *   5. transition.ready → we animate ::view-transition-new(root) with
- *      clip-path: circle(0% → full) so the new page's content grows in.
- *      Percentages are required, not cosmetic. See the note at the animate()
- *      call: px resolve against the snapshot's device pixels in Chrome.
+ *   5. html[data-vt-nav] selects the clip-path keyframes in globals.css for
+ *      ::view-transition-new(root), so the new page's content grows in. The
+ *      origin, radius and duration are passed as --vt-* custom properties.
  *
  * ::view-transition-new(root) IS the new page, so the circle reveals real /home
  * content, not a blank disc.
@@ -77,7 +81,7 @@ export default function PageTransitionOverlay() {
         reducedMotionOverride ??
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      if (reducedMotion) {
+      if (!document.startViewTransition || reducedMotion) {
         router.push(href, { scroll: !keepScroll });
         return;
       }
@@ -141,36 +145,75 @@ export default function PageTransitionOverlay() {
       });
       resolveNavRef.current = resolveFn;
 
-      // Native Next.js 16 view transition handling:
-      // Set CSS variables for the circle reveal if needed
       // Percentages, not px: Chrome resolves clip-path on
       // ::view-transition-new(root) in device pixels, so px land at 1/dpr.
-      const cx = ((ox / vw) * 100).toFixed(3);
-      const cy = ((oy / vh) * 100).toFixed(3);
+      const px = forcePxClip();
+      const cx = px ? `${ox}px` : `${((ox / vw) * 100).toFixed(3)}%`;
+      const cy = px ? `${oy}px` : `${((oy / vh) * 100).toFixed(3)}%`;
       // circle() percentage radii resolve against hypot(w,h)/√2.
-      const pctR = ((maxR / (Math.hypot(vw, vh) / Math.SQRT2)) * 100).toFixed(2);
-      if (!morph && !slide) {
+      const radius = px
+        ? `${maxR}px`
+        : `${((maxR / (Math.hypot(vw, vh) / Math.SQRT2)) * 100).toFixed(2)}%`;
+
+      const reveal = !morph && !slide;
+      if (reveal) {
         root.dataset.vtNav = shade ? "shade" : "circle";
-        root.style.setProperty("--vt-cx", cx + "%");
-        root.style.setProperty("--vt-cy", cy + "%");
-        root.style.setProperty("--vt-r", pctR + "%");
+        root.style.setProperty("--vt-cx", cx);
+        root.style.setProperty("--vt-cy", cy);
+        root.style.setProperty("--vt-r", radius);
+        root.style.setProperty(
+          "--vt-duration",
+          `${revealDuration(shade ? 700 : 1500)}ms`,
+        );
       }
 
-      // Next.js router.push automatically triggers a view transition
-      router.push(href, { scroll: !keepScroll });
-      await navCommitted;
-
-      if (!morph && !slide) {
-         requestAnimationFrame(() => {
-           delete root.dataset.vtNav;
-           root.style.removeProperty("--vt-cx");
-           root.style.removeProperty("--vt-cy");
-           root.style.removeProperty("--vt-r");
-         });
-      }
       try {
-        // Mock wait for transition finish (native VT handles it, but we satisfy finally)
+        const transition = document.startViewTransition(async () => {
+          // Back-nav keeps scroll (scroll-restore re-applies it); forward navs
+          // scroll to top so the destination (and its morph snapshot) is at top.
+          router.push(href, { scroll: !keepScroll });
+          await navCommitted;
+          // Must happen before the NEW snapshot is taken so the marker gets its
+          // own group and stays visible during the animation.
+          if (isVtDebug()) {
+            mountOriginMarker(ox, oy);
+            vtStage("2_navCommitted_newDocument_preSnapshot", {
+              viewport: viewportSnapshot(),
+            });
+          }
+        });
+
+        if (isVtDebug()) {
+          transition.ready.then(
+            () => {
+              vtStage("3_transitionReady_pseudoTree", {
+                clipMode: px ? "px (debug)" : "percent",
+                clipPathTo: `circle(${radius} at ${cx} ${cy})`,
+                viewport: viewportSnapshot(),
+                pseudos: pseudoStyles(),
+                animations: animationsSnapshot(),
+              });
+              window.setTimeout(
+                () =>
+                  vtStage("5_midAnimationPseudoGeometry", {
+                    pseudos: pseudoStyles(),
+                    animations: animationsSnapshot(),
+                  }),
+                300,
+              );
+            },
+            (error) => vtStage("3_transitionSkipped", String(error)),
+          );
+        }
+
+        await transition.finished;
       } finally {
+        if (reveal) {
+          delete root.dataset.vtNav;
+          for (const name of ["--vt-cx", "--vt-cy", "--vt-r", "--vt-duration"]) {
+            root.style.removeProperty(name);
+          }
+        }
         if (isVtDebug()) {
           vtStage("6_transitionFinished", { viewport: viewportSnapshot() });
           unmountOriginMarker();

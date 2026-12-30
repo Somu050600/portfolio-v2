@@ -3,7 +3,7 @@
 import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 
-
+let activeWipe: ViewTransition | null = null;
 
 export function useThemeToggleAction() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -19,13 +19,21 @@ export function useThemeToggleAction() {
       return;
     }
 
-    document.documentElement.dataset.vtTheme = "true";
+    const root = document.documentElement;
+    root.dataset.vtTheme = "";
     const transition = document.startViewTransition(() => {
       flushSync(() => setTheme(next));
     });
-    transition.finished.finally(() => {
-      delete document.documentElement.dataset.vtTheme;
-    });
+    activeWipe = transition;
+
+    try {
+      await transition.finished;
+    } finally {
+      if (activeWipe === transition) {
+        activeWipe = null;
+        delete root.dataset.vtTheme;
+      }
+    }
   };
 }
 

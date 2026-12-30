@@ -255,8 +255,8 @@ html[data-intro-seen] [data-intro-overlay] {
 }
 
 /* ==========================================================================
-   VIEW TRANSITIONS: disable default cross-fade so WAAPI clip-path is sole visual.
-   Theme toggle uses a slant-wipe; page transitions use a circle-reveal.
+   VIEW TRANSITIONS: disable default cross-fade so the clip-path reveal is the sole visual.
+   Theme toggle uses a slant-wipe; page transitions use a circle-reveal or shade.
    Both animate ::view-transition-new(root); old sits underneath.
    ========================================================================== */
 ::view-transition-old(root),
@@ -265,17 +265,14 @@ html[data-intro-seen] [data-intro-overlay] {
   mix-blend-mode: normal;
 }
 
-/* --------------------------------------------------------------------------
-   Native React View Transitions CSS animations replacing WAAPI
-   -------------------------------------------------------------------------- */
-html[data-vt-nav="circle"] ::view-transition-new(root) {
-  animation: circle-reveal var(--vt-duration, 1500ms) cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+html[data-vt-nav="circle"]::view-transition-new(root) {
+  animation: circle-reveal var(--vt-duration, 1500ms) cubic-bezier(0.4, 0, 0.2, 1) both;
 }
-html[data-vt-nav="shade"] ::view-transition-new(root) {
-  animation: shade-pull var(--vt-duration, 700ms) cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+html[data-vt-nav="shade"]::view-transition-new(root) {
+  animation: shade-pull var(--vt-duration, 700ms) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-html[data-vt-theme="true"] ::view-transition-new(root) {
-  animation: slant-wipe 600ms cubic-bezier(.7,0,.3,1) forwards !important;
+html[data-vt-theme]::view-transition-new(root) {
+  animation: slant-wipe 600ms cubic-bezier(0.7, 0, 0.3, 1) both;
 }
 
 @keyframes circle-reveal {
